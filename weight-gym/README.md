@@ -21,7 +21,7 @@ The app side is described in [fitness-tracker-instructions.md](fitness-tracker-i
 packages:
   Widgets:
     url: https://github.com/ArshaanB/widgets
-    branch: main
+    revision: <commit on main>
 ```
 
 Add `package: Widgets`, `product: WeightGymWidget` to the `FitnessTrackerWidgets` target's dependencies, and use the widget from the package:
@@ -39,7 +39,7 @@ struct FitnessTrackerWidgets: WidgetBundle {
 }
 ```
 
-Building it needs Xcode 27.
+The full-page size only exists when the app is built with Xcode 27. An older Xcode builds just the large size.
 
 ## Work on it
 
