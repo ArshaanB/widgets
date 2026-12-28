@@ -15,11 +15,16 @@ struct WeightTrend {
 
     init(_ weights: [WidgetSnapshot.BodyWeight], unit: String, now: Date, calendar: Calendar) {
         let isMetric = unit == "kg"
-        self.unit = isMetric ? "kg" : "lb"
+        // The same words as in Fitness Tracker.
+        self.unit = isMetric ? "kg" : "lbs"
         self.now = now
         self.calendar = calendar
-        let all = weights.filter { $0.measuredAt <= now }
+        var all = weights.filter { $0.measuredAt <= now }
             .map { Point(date: $0.measuredAt, value: isMetric ? $0.pounds * 0.45359237 : $0.pounds) }
+        // One point a day, the latest: two on one day would draw a step.
+        all = all.indices.filter {
+            $0 == all.count - 1 || !calendar.isDate(all[$0].date, inSameDayAs: all[$0 + 1].date)
+        }.map { all[$0] }
         let start = calendar.date(byAdding: .day, value: -90, to: now) ?? now
         let recent = all.filter { $0.date >= start }
         points = recent.isEmpty ? Array(all.suffix(1)) : Self.thinned(recent)
@@ -36,7 +41,7 @@ struct WeightTrend {
 
     static func format(_ value: Double) -> String {
         let rounded = (value * 10).rounded() / 10
-        return rounded == rounded.rounded() ? String(Int(rounded)) : String(format: "%.1f", rounded)
+        return rounded == rounded.rounded() ? String(format: "%.0f", rounded) : String(format: "%.1f", rounded)
     }
 
     func day(_ date: Date) -> String {

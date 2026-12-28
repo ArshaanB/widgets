@@ -97,13 +97,19 @@ final class WeightGymWidgetTests: XCTestCase {
 
     func testWeightWords() {
         let twoWeights = [(date(10, 1), 182.4), (date(12, 22), 178.2)]
-        XCTAssertEqual(trend(twoWeights).detail, "Down 4.2 lb since Oct 1")
+        XCTAssertEqual(trend(twoWeights).detail, "Down 4.2 lbs since Oct 1")
         XCTAssertEqual(trend(twoWeights, unit: "kg").detail, "Down 1.9 kg since Oct 1")
         XCTAssertEqual(trend([(date(12, 1), 180), (date(12, 22), 180)]).detail, "No change since Dec 1")
         XCTAssertEqual(trend([(date(10, 1), 180), (date(11, 3), 181)]).detail, "Last weighed Nov 3")
         XCTAssertEqual(trend([(date(3, 1), 180)]).latest?.value, 180)
         XCTAssertEqual(trend([]).detail, "Log your weight in Fitness Tracker")
         XCTAssertEqual(WeightTrend.format(180), "180")
+        XCTAssertEqual(WeightTrend.format(1e20), "100000000000000000000")
+    }
+
+    func testOnePointADay() {
+        let trend = trend([(date(12, 1), 180), (date(12, 22, 7), 179), (date(12, 22, 20), 178)])
+        XCTAssertEqual(trend.points.map(\.value), [180, 178])
     }
 
     func testCurveStaysWithinItsPoints() {
@@ -113,6 +119,14 @@ final class WeightGymWidgetTests: XCTestCase {
         let bounds = TrendCurve(points).line().cgPath.boundingBoxOfPath
         XCTAssertGreaterThanOrEqual(bounds.minY, 9.99)
         XCTAssertLessThanOrEqual(bounds.maxY, 80.01)
+    }
+
+    func testLowestSeesTheLineBetweenItsPoints() throws {
+        let curve = TrendCurve([CGPoint(x: 0, y: 100), CGPoint(x: 160, y: 200), CGPoint(x: 300, y: 210)])
+        let lowest = try XCTUnwrap(curve.lowest(upTo: 80))
+        XCTAssertGreaterThan(lowest, 140)
+        XCTAssertLessThan(lowest, 200)
+        XCTAssertNil(TrendCurve([]).lowest(upTo: 80))
     }
 
     func testDecodesTheFileFromTheBrief() throws {
@@ -150,13 +164,17 @@ final class WeightGymWidgetTests: XCTestCase {
             ("5-busy-rising", rising, date(12, 31, 12), CGSize(width: 372, height: 600), true),
             ("6-empty", nil, date(12, 23, 12), full, true),
             ("7-tinted", normal, date(12, 23, 12), full, false),
-            ("8-unreadable", nil, date(12, 23, 12), full, true),
+            ("8-few-falling", snapshot([weights[0], weights[6], weights[13]], workouts),
+             date(12, 23, 12), full, true),
+            ("9-unreadable", nil, date(12, 23, 12), full, true),
         ]
         for (name, snapshot, now, size, fullColor) in cases {
             let view = WeightGymView(snapshot: snapshot, now: now, calendar: calendar,
                                      isUnreadable: name.hasSuffix("unreadable"), fullColor: fullColor)
                 .frame(width: size.width, height: size.height)
-                .background(Palette.ground)
+                // iOS doesn't draw the container background in our exact color,
+                // so a gap in the widget's own background has to show here.
+                .background(fullColor ? .pink : Palette.ground)
                 .clipShape(RoundedRectangle(cornerRadius: 28))
             let renderer = ImageRenderer(content: view)
             renderer.scale = 2

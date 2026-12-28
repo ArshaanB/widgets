@@ -99,6 +99,8 @@ struct WeightGymView: View {
             CGPoint(x: $0.x * (size.width - (trend.points.isEmpty ? 0 : 30)), y: highest + $0.y * drop)
         })
         if fullColor {
+            // iOS draws the container background lighter than its color, so cover it.
+            Rectangle().fill(Palette.ground).frame(width: size.width, height: size.height)
             Rectangle().fill(Palette.sky).frame(width: size.width, height: bottom)
             curve.ground(offset: -30, width: size.width, bottom: bottom).fill(Palette.ridge.opacity(0.12))
             curve.ground(offset: -15, width: size.width, bottom: bottom).fill(Palette.ridge.opacity(0.16))
@@ -117,7 +119,7 @@ struct WeightGymView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Weight").font(.system(size: 17, weight: .semibold))
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text(trend.latest.map { WeightTrend.format($0.value) } ?? "No data")
+                Text(trend.latest.map { WeightTrend.format($0.value) } ?? (isUnreadable ? "–" : "No data"))
                     .font(.system(size: isCompact ? 56 : 80, weight: .heavy))
                     .tracking(isCompact ? -2 : -3)
                     .minimumScaleFactor(0.5)
@@ -138,7 +140,7 @@ struct WeightGymView: View {
         .accessibilityElement(children: .combine)
         // Under the lowest part of the line that the label spans, if that
         // leaves enough room above the headline.
-        let floor = curve.points.filter { $0.x < 80 }.map(\.y).max() ?? highest
+        let floor = curve.lowest(upTo: 80) ?? highest
         if !isCompact, floor < 215, trend.points.count > 1, let first = trend.points.first {
             VStack(alignment: .leading, spacing: 1) {
                 Text(WeightTrend.format(first.value)).font(.system(size: 13, weight: .semibold))

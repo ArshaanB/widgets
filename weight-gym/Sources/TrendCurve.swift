@@ -40,6 +40,22 @@ struct TrendCurve {
         }
     }
 
+    /// The line's height at `x`, between the first and the last point.
+    private func height(at x: CGFloat) -> CGFloat? {
+        guard points.count > 1, let i = (1..<points.count).first(where: { x <= points[$0].x }),
+              x >= points[0].x else { return nil }
+        let (a, b) = (points[i - 1], points[i])
+        let width = b.x - a.x, t = (x - a.x) / width
+        let (t2, t3) = (t * t, t * t * t)
+        return (2 * t3 - 3 * t2 + 1) * a.y + (t3 - 2 * t2 + t) * width * slopes[i - 1]
+            + (3 * t2 - 2 * t3) * b.y + (t3 - t2) * width * slopes[i]
+    }
+
+    /// The largest y the line reaches from the left edge to `x`.
+    func lowest(upTo x: CGFloat) -> CGFloat? {
+        stride(from: 0, through: x, by: 2).compactMap { height(at: $0) }.max()
+    }
+
     /// Everything under the line, out to the right edge.
     func ground(offset: CGFloat = 0, width: CGFloat, bottom: CGFloat) -> Path {
         var path = line(offset: offset)
