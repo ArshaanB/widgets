@@ -60,6 +60,8 @@ final class WeightGymWidgetTests: XCTestCase {
                                                calendar: calendar) }
         for (a, b) in zip(turns, turns.dropFirst()) { XCTAssertNotEqual(a, b) }
         for start in stride(from: 0, to: 18, by: 3) { XCTAssertEqual(Set(turns[start..<start + 3]).count, 3) }
+        // The order moves on at local midnight, not at some other hour.
+        XCTAssertEqual(Set([12, 16, 20].map { Headline.at(date(12, 23, $0), calendar: calendar) }).count, 3)
         XCTAssertEqual(Headline.at(date(12, 21, 8), calendar: calendar),
                        Headline.at(date(12, 21, 11), calendar: calendar))
     }
@@ -148,9 +150,11 @@ final class WeightGymWidgetTests: XCTestCase {
             ("5-busy-rising", rising, date(12, 31, 12), CGSize(width: 372, height: 600), true),
             ("6-empty", nil, date(12, 23, 12), full, true),
             ("7-tinted", normal, date(12, 23, 12), full, false),
+            ("8-unreadable", nil, date(12, 23, 12), full, true),
         ]
         for (name, snapshot, now, size, fullColor) in cases {
-            let view = WeightGymView(snapshot: snapshot, now: now, calendar: calendar, fullColor: fullColor)
+            let view = WeightGymView(snapshot: snapshot, now: now, calendar: calendar,
+                                     isUnreadable: name.hasSuffix("unreadable"), fullColor: fullColor)
                 .frame(width: size.width, height: size.height)
                 .background(Palette.ground)
                 .clipShape(RoundedRectangle(cornerRadius: 28))

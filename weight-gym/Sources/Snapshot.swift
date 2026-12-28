@@ -46,12 +46,15 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         return snapshot
     }
 
-    /// Nil when the app hasn't written the file yet, or it can't be read.
-    static func load() -> WidgetSnapshot? {
+    /// Nil when the app hasn't written the file yet. Throws when it's there but
+    /// can't be read, as between a restart and the first unlock.
+    static func load() throws -> WidgetSnapshot? {
         guard let folder = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: appGroup),
-            let data = try? Data(contentsOf: folder.appendingPathComponent(filename))
-        else { return nil }
-        return try? decode(data)
+            .containerURL(forSecurityApplicationGroupIdentifier: appGroup) else { return nil }
+        do {
+            return try decode(Data(contentsOf: folder.appendingPathComponent(filename)))
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
     }
 }

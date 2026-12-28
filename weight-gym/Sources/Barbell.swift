@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One plate for each gym visit this month, colored by week.
 struct Barbell: View {
-    let groups: [GymStats.PlateGroup]
+    /// Nil when the visits aren't known.
+    let groups: [GymStats.PlateGroup]?
     let calendar: Calendar
     let monthName: String
     let width: CGFloat
@@ -29,7 +30,7 @@ struct Barbell: View {
             let gap = plate * 0.19
             var x = Self.start
             var slots: [Slot] = []
-            for (index, group) in groups.enumerated() {
+            for (index, group) in (groups ?? []).enumerated() {
                 let day = calendar.component(.day, from: group.firstDay)
                 slots.append(Slot(group: group, x: x, label: index == 0 ? "\(monthName) \(day)" : "\(day)"))
                 let plates = CGFloat(group.visits) * (plate + gap) - gap
@@ -66,7 +67,7 @@ struct Barbell: View {
                     .fixedSize()
                     .offset(x: slot.x, y: plateHeight + 7)
             }
-            if groups.isEmpty {
+            if let groups, groups.isEmpty {
                 Text("No gym visits yet in \(monthName)")
                     .font(.system(size: 13)).foregroundStyle(Palette.secondary)
                     .offset(x: Self.start, y: plateHeight + 7)
@@ -74,6 +75,7 @@ struct Barbell: View {
         }
         .frame(width: width, height: plateHeight + Self.labelHeight, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(groups.reduce(0) { $0 + $1.visits }) gym visits in \(monthName)")
+        .accessibilityHidden(groups == nil)
+        .accessibilityLabel("\((groups ?? []).reduce(0) { $0 + $1.visits }) gym visits in \(monthName)")
     }
 }

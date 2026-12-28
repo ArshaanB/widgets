@@ -23,6 +23,7 @@ struct WeightGymView: View {
     let snapshot: WidgetSnapshot?
     let now: Date
     let calendar: Calendar
+    var isUnreadable = false
     var fullColor = true
 
     var body: some View {
@@ -44,22 +45,22 @@ struct WeightGymView: View {
                                 now: now, calendar: calendar)
         let stats = GymStats(workoutDates: snapshot?.workoutDates ?? [],
                              goal: snapshot?.weeklyGoal ?? 3, now: now, calendar: calendar)
-        let words = Headline.at(now, calendar: calendar).words(stats)
+        let words = isUnreadable ? nil : headline(stats).words(stats)
         let plateHeight: CGFloat = isCompact ? 52 : 100
         return ZStack(alignment: .topLeading) {
             top(trend, size: size, isCompact: isCompact)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(words.number).font(.system(size: isCompact ? 44 : 72, weight: .bold))
+                    Text(words?.number ?? "–").font(.system(size: isCompact ? 44 : 72, weight: .bold))
                         .tracking(isCompact ? -1 : -2.5)
                         .widgetAccentable()
-                    Text(words.unit).font(.system(size: isCompact ? 20 : 26, weight: .semibold))
+                    Text(words?.unit ?? "gym visits").font(.system(size: isCompact ? 20 : 26, weight: .semibold))
                 }
                 .lineLimit(1)
                 .foregroundStyle(Palette.ink)
                 .frame(height: isCompact ? 46 : 70, alignment: .bottom)
                 if !isCompact {
-                    Text(words.detail).font(.system(size: 15)).foregroundStyle(Palette.secondary)
+                    Text(words?.detail ?? "Open the app to update").font(.system(size: 15)).foregroundStyle(Palette.secondary)
                         .lineLimit(1)
                         .padding(.top, 6)
                 }
@@ -68,10 +69,15 @@ struct WeightGymView: View {
             .frame(width: size.width, height: size.height - plateHeight - Barbell.labelHeight
                    - (isCompact ? 26 : 36), alignment: .bottomLeading)
             .accessibilityElement(children: .combine)
-            Barbell(groups: stats.plates, calendar: calendar, monthName: monthName,
+            Barbell(groups: isUnreadable ? nil : stats.plates, calendar: calendar, monthName: monthName,
                     width: size.width, plateHeight: plateHeight, fullColor: fullColor)
                 .offset(y: size.height - plateHeight - Barbell.labelHeight - (isCompact ? 12 : 16))
         }
+    }
+
+    /// With no visits at all, a streak or an average of 0 says little.
+    private func headline(_ stats: GymStats) -> Headline {
+        (snapshot?.workoutDates ?? []).isEmpty ? .thisWeek : Headline.at(now, calendar: calendar)
     }
 
     private var monthName: String {
@@ -90,7 +96,7 @@ struct WeightGymView: View {
         let flat = [(x: 0.0, y: 0.5), (x: 1.0, y: 0.5)]
         let fractions = trend.points.isEmpty ? flat : trend.fractions
         let curve = TrendCurve(fractions.map {
-            CGPoint(x: $0.x * (size.width - 30), y: highest + $0.y * drop)
+            CGPoint(x: $0.x * (size.width - (trend.points.isEmpty ? 0 : 30)), y: highest + $0.y * drop)
         })
         if fullColor {
             Rectangle().fill(Palette.sky).frame(width: size.width, height: bottom)
@@ -123,16 +129,17 @@ struct WeightGymView: View {
                 }
             }
             .frame(height: isCompact ? 58 : 82)
-            Text(trend.detail).font(.system(size: 15, weight: .medium)).privacySensitive()
+            Text(isUnreadable ? "Open the app to update" : trend.detail).font(.system(size: 15, weight: .medium)).privacySensitive()
         }
         .lineLimit(1)
         .foregroundStyle(.white)
         .padding(.leading, 20)
         .padding(.top, isCompact ? 16 : 20)
         .accessibilityElement(children: .combine)
-        if !isCompact, trend.points.count > 1, let first = trend.points.first {
-            // Under the lowest part of the line that the label spans.
-            let floor = curve.points.filter { $0.x < 80 }.map(\.y).max() ?? highest
+        // Under the lowest part of the line that the label spans, if that
+        // leaves enough room above the headline.
+        let floor = curve.points.filter { $0.x < 80 }.map(\.y).max() ?? highest
+        if !isCompact, floor < 215, trend.points.count > 1, let first = trend.points.first {
             VStack(alignment: .leading, spacing: 1) {
                 Text(WeightTrend.format(first.value)).font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)

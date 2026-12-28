@@ -10,8 +10,11 @@ enum Headline: Int, CaseIterable {
     /// so the same line isn't tied to the same time every day.
     static func at(_ date: Date, calendar: Calendar) -> Headline {
         let slot = calendar.component(.hour, from: date) / hours
-        let day = calendar.ordinality(of: .day, in: .era, for: date) ?? 0
-        return allCases[(day + slot) % allCases.count]
+        // Not `ordinality(of: .day, in: .era)`: it can turn over hours away from
+        // local midnight.
+        let origin = calendar.startOfDay(for: Date(timeIntervalSinceReferenceDate: 0))
+        let day = calendar.dateComponents([.day], from: origin, to: calendar.startOfDay(for: date)).day ?? 0
+        return allCases[abs(day + slot) % allCases.count]
     }
 
     /// The next `count` moments when the line changes. Includes every midnight,
