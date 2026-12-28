@@ -7,10 +7,21 @@ permissions:
 
 jobs:
   test:
-    runs-on: xcode-27
+    # The full-page size needs Xcode 27. Its machines can be hard to get, so
+    # Xcode 26 also checks everything else.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: xcode-27, ios: 27 }
+          - { runner: macos-26, ios: 26 }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Leave out the full-page size
+        if: matrix.ios < 27
+        run: sed -i '' 's/\.systemExtraLargePortrait, //' weight-gym/Sources/WeightGymWidget.swift
       - name: Test on an iPhone simulator
         run: |
           set -o pipefail
@@ -18,14 +29,14 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
           devices = json.load(sys.stdin)['devices']
-          print([d['udid'] for runtime in sorted(devices) if 'iOS-27' in runtime
+          print([d['udid'] for runtime in sorted(devices) if 'iOS-${{ matrix.ios }}' in runtime
                  for d in devices[runtime] if d['name'].startswith('iPhone')][0])")
           xcodebuild test -scheme Widgets -destination "id=$ID" | tee build.log | grep -E "error:|warning: .*weight-gym|Test Case|\*\*|Executed"
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pictures
+          name: pictures-ios${{ matrix.ios }}
           path: /tmp/weight-gym-pictures
       - name: Show the end of the build log
         if: failure()
