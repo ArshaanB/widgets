@@ -1,9 +1,6 @@
 name: Test
 
-on:
-  push:
-    branches: [main]
-  pull_request:
+on: push
 
 permissions:
   contents: read
@@ -23,7 +20,7 @@ jobs:
           devices = json.load(sys.stdin)['devices']
           print([d['udid'] for runtime in sorted(devices) if 'iOS-27' in runtime
                  for d in devices[runtime] if d['name'].startswith('iPhone')][0])")
-          xcodebuild test -scheme Widgets -destination "id=$ID" | tee build.log | grep -E "error:|warning: .*weight-gym|Test Case|\*\*|Executed" 
+          xcodebuild test -scheme Widgets -destination "id=$ID" | tee build.log | grep -E "error:|warning: .*weight-gym|Test Case|\*\*|Executed"
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4
